@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chemistry Rummy: Ionic Edition</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --cation-color: #3498db;
+            --anion-color: #e74c3c;
+            --wildcard-color: #f1c40f;
+            --action-color: #2ecc71;
+            --penalty-color: #9b59b6;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-color); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* Header & Stats */
+        header { background: #2c3e50; color: white; padding: 1rem; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        #game-board { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+
+        /* Card Styles */
+        .card {
+            width: 100px; height: 140px; border-radius: 10px; border: 2px solid #fff;
+            display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+            margin: 5px; cursor: pointer; transition: transform 0.2s; color: white; font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); position: relative;
+        }
+        .card:hover { transform: translateY(-10px); }
+        .card.cation { background: var(--cation-color); }
+        .card.anion { background: var(--anion-color); }
+        .card.wild { background: var(--wildcard-color); color: #333; }
+        .card.action { background: var(--action-color); }
+        .card.penalty { background: var(--penalty-color); }
+        
+        .symbol { font-size: 1.5rem; }
+        .charge { position: absolute; top: 5px; right: 10px; font-size: 0.8rem; }
+
+        /* Interaction Area */
+        #player-hand { 
+            background: #fff; padding: 20px; width: 100%; overflow-x: auto; 
+            white-space: nowrap; border-top: 5px solid #2c3e50; min-height: 180px;
+        }
+
+        .controls { margin: 20px; }
+        button { 
+            padding: 10px 20px; font-size: 1rem; cursor: pointer; 
+            background: #2c3e50; color: white; border: none; border-radius: 5px;
+        }
+        
+        #drop-zone {
+            width: 80%; min-height: 150px; border: 3px dashed #bdc3c7;
+            border-radius: 15px; display: flex; align-items: center; justify-content: center;
+            margin-bottom: 20px; padding: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🧪 Chemistry Rummy: Ionic Edition</h1>
+    <div id="status">Pemain 1: Sila pilih kad untuk membina sebatian</div>
+</header>
+
+<div id="game-board">
+    <div id="drop-zone">Letakkan kad di sini untuk bina sebatian (Net Neutrality)</div>
+    
+    <div class="controls">
+        <button onclick="checkCompound()">Semak Formula (Peer Review)</button>
+        <button onclick="resetSelection()" style="background:#e67e22">Reset Pilihan</button>
+    </div>
+</div>
+
+<div id="player-hand">
+    </div>
+
+<script>
+    // Data Kad (Sampel dari 141 kad)
+    const deckData = [
+        { name: "Natrium", symbol: "Na", charge: 1, type: "cation" },
+        { name: "Kalsium", symbol: "Ca", charge: 2, type: "cation" },
+        { name: "Aluminium", symbol: "Al", charge: 3, type: "cation" },
+        { name: "Klorida", symbol: "Cl", charge: -1, type: "anion" },
+        { name: "Oksida", symbol: "O", charge: -2, type: "anion" },
+        { name: "Sulfat", symbol: "SO4", charge: -2, type: "anion" },
+        { name: "Joker", symbol: "W", charge: 0, type: "wild" },
+    ];
+
+    let playerHand = [];
+    let selectedCards = [];
+
+    // 1. Mula Permainan (Beri 7 kad rawak)
+    function initGame() {
+        for(let i=0; i<7; i++) {
+            playerHand.push(deckData[Math.floor(Math.random() * deckData.length)]);
+        }
+        renderHand();
+    }
+
+    // 2. Papar Kad di Tangan
+    function renderHand() {
+        const handDiv = document.getElementById('player-hand');
+        handDiv.innerHTML = '';
+        playerHand.forEach((card, index) => {
+            const cardEl = document.createElement('div');
+            cardEl.className = `card ${card.type}`;
+            cardEl.innerHTML = `
+                <div class="charge">${card.charge > 0 ? '+' : ''}${card.charge !== 0 ? card.charge : 'Wild'}</div>
+                <div class="symbol">${card.symbol}</div>
+                <div style="font-size:0.6rem">${card.name}</div>
+            `;
+            cardEl.onclick = () => selectCard(index);
+            handDiv.appendChild(cardEl);
+        });
+    }
+
+    // 3. Pilih Kad
+    function selectCard(index) {
+        const card = playerHand[index];
+        selectedCards.push(card);
+        
+        // Alihkan ke Drop Zone (Visual)
+        const dropZone = document.getElementById('drop-zone');
+        if(selectedCards.length === 1) dropZone.innerHTML = '';
+        
+        const cardEl = document.createElement('div');
+        cardEl.className = `card ${card.type}`;
+        cardEl.style.width = "60px"; cardEl.style.height = "90px";
+        cardEl.innerHTML = `<div class="symbol" style="font-size:1rem">${card.symbol}</div>`;
+        dropZone.appendChild(cardEl);
+    }
+
+    // 4. Semak Formula (Logik Utama)
+    function checkCompound() {
+        if(selectedCards.length < 2) {
+            alert("Sila pilih sekurang-kurangnya 2 kad!");
+            return;
+        }
+
+        let totalCharge = 0;
+        let hasWild = false;
+
+        selectedCards.forEach(c => {
+            if(c.type === 'wild') hasWild = true;
+            totalCharge += c.charge;
+        });
+
+        if(totalCharge === 0 || hasWild) {
+            alert("✅ SAH! Sebatian Ionik Berjaya Dibentuk.");
+            // Buang kad yang telah digunakan dari tangan
+            selectedCards.forEach(sc => {
+                const idx = playerHand.indexOf(sc);
+                if(idx > -1) playerHand.splice(idx, 1);
+            });
+            resetSelection();
+            renderHand();
+        } else {
+            alert(`❌ GAGAL! Jumlah cas ialah ${totalCharge}. Denda tarik 2 kad!`);
+            for(let i=0; i<2; i++) playerHand.push(deckData[Math.floor(Math.random() * deckData.length)]);
+            resetSelection();
+            renderHand();
+        }
+    }
+
+    function resetSelection() {
+        selectedCards = [];
+        document.getElementById('drop-zone').innerHTML = 'Letakkan kad di sini';
+    }
+
+    initGame();
+</script>
+</body>
+</html>
